@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'admin@example.com';
+    }
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email in ['team@example.com', 'admin@example.com'];
+    }
+    function validPrinter() {
+      return request.resource.data.serial is string
+        && request.resource.data.serial.size() > 0
+        && request.resource.data.serial.size() <= 80
+        && request.resource.data.status in ['good', 'broken']
+        && request.resource.data.removed is bool;
+    }
+
+    // Team can add and update. Only admin can permanently delete.
+    match /printers/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember() && validPrinter();
+      allow delete: if isAdmin();
+    }
+    match /reports/{id} {
+      allow read, create: if isMember();
+      allow delete: if isAdmin();
+    }
+    match /activity/{id} {
+      allow read, create: if isMember();
+      allow delete: if isAdmin();
+    }
+    match /settings/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+  }
+}
