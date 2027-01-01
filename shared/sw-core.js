@@ -1,5 +1,5 @@
 // Keeps the app working on weak wifi. Always tries for the newest files first.
-const CACHE = 'printers-' + self.ROLE + '-v3';
+const CACHE = 'printers-' + self.ROLE + '-v4';
 const FILES = ['./', 'manifest.webmanifest',
   ...['styles.css', 'config.js', 'backend.js', 'scanner.js', 'export.js', 'slip.js', 'app.js',
     'icons/' + self.ROLE + '-192.png',
