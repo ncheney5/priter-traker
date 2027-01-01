@@ -385,8 +385,8 @@
     const done = sheet(`<h2>Sign-off slip</h2><div id="paper"></div>
       <div class="seg three" id="lay"><button type="button" data-v="book">Book strip</button><button type="button" data-v="one">One name</button><button type="button" data-v="each">Name each</button></div>
       <label>Paper in the Zebra<select id="len"><option value="0">Continuous roll</option>${[2, 3, 4, 5, 6].map(i => `<option value="${i}">Labels, ${i} inches long</option>`).join('')}</select></label>
-      <p class="note" id="say" role="status">${zebraReady() ? 'Printers show up under their Bluetooth name, usually the serial number.' : 'This phone can\u2019t print to a Zebra from here. That needs Android with Chrome.'}</p>
-      <div class="acts">${zebraReady() ? '<button type="button" class="btn yellow" id="zebra">Print on a Zebra</button><button type="button" class="btn" id="all">Printer not listed? Show all devices</button>' : ''}
+      <p class="note" id="say" role="status">${pairedReady() ? 'First time with a printer: pair it in your phone\u2019s Bluetooth settings (hold FEED on the printer for 5 seconds). Then print here.' : zebraReady() ? 'Update Chrome to print to paired printers, or search nearby.' : 'This phone can\u2019t print to a Zebra from here. That needs Android with Chrome.'}</p>
+      <div class="acts">${pairedReady() ? '<button type="button" class="btn yellow" id="zebra">Print on a paired Zebra</button>' : ''}${zebraReady() ? '<button type="button" class="btn" id="all">Search for nearby printers</button>' : ''}
       <button type="button" class="btn" id="paperprint">Print on a regular printer</button></div>`, [['', 'Close']]);
     const f = $('form', dlg); let pages;
     const draw = () => {
@@ -397,19 +397,20 @@
     $('#lay', f).onclick = e => { if (e.target.dataset.v) { o.kind = e.target.dataset.v; draw(); } };
     $('#len', f).onchange = e => { o.inches = +e.target.value; draw(); };
     const say = m => { $('#say', f).textContent = m; };
-    const zebra = async all => {
+    const zebra = async near => {
       const bs = f.querySelectorAll('#zebra, #all'); bs.forEach(b => { b.disabled = true; });
-      try { await printZebra(slipToCPCL(pages, !!o.inches), say, all); say('Sent. Check the printer.'); }
+      try { const job = slipToCPCL(pages, !!o.inches); await (near ? printZebra(job, say, true) : printPaired(job, say)); say('Sent. Check the printer.'); }
       catch (e) {
         console.warn(e);
         if (e.name !== 'NotFoundError' || /service/i.test(e.message)) forgetZebra();
-        say(e.name === 'NotFoundError' && !/service|characteristic/i.test(e.message) ? 'No printer picked.'
+        say(e.name === 'NotFoundError' && !/service|characteristic/i.test(e.message) ? (near ? 'No printer picked.' : 'No printer picked. If the list was empty, pair the printer in your phone\u2019s Bluetooth settings first.')
           : e.name === 'NotFoundError' ? 'That device doesn\u2019t offer Bluetooth printing.'
-          : 'Couldn\u2019t print. The printer may be off, out of range, in use by another device, or set to refuse this phone.');
+          : 'Couldn\u2019t print. The printer may be off, out of range, in use by another device, or set to refuse this phone. (' + e.name + ')');
       }
       bs.forEach(b => { b.disabled = false; });
     };
-    if (zebraReady()) { $('#zebra', f).onclick = () => zebra(false); $('#all', f).onclick = () => zebra(true); }
+    if (pairedReady()) $('#zebra', f).onclick = () => zebra(false);
+    if (zebraReady()) $('#all', f).onclick = () => zebra(true);
     $('#paperprint', f).onclick = () => {
       let p = $('#printout'); if (!p) { p = document.createElement('div'); p.id = 'printout'; document.body.append(p); }
       p.innerHTML = slipToSVG(buildSlip(list, { ...o, inches: 0 })); print();
