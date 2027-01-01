@@ -91,6 +91,26 @@
     : o.big === 2 ? `<text transform="translate(${o.x} ${o.y + 38}) scale(1 2)" font-size="20" textLength="${o.s.length * 12}">${o.s}</text>`
     : `<text x="${o.x}" y="${o.y + (o.big ? 38 : 19)}" font-size="${o.big ? 40 : 20}" textLength="${o.s.length * (o.big ? 24 : 12)}" xml:space="preserve">${o.s}</text>`).join('')}</svg>`).join('');
 
+  // Classic Bluetooth, the kind work apps use. Chrome on Android 138+ offers it for
+  // printers already paired in the phone's Bluetooth settings.
+  window.pairedReady = () => !!(navigator.serial && navigator.serial.requestPort);
+  window.printPaired = async function (text, say) {
+    const port = await navigator.serial.requestPort();
+    say('Connecting\u2026');
+    const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new DOMException('Timed out', 'TimeoutError')), ms))]);
+    await limit(port.open({ baudRate: 115200 }), 20000);
+    let writer;
+    try {
+      say('Sending\u2026');
+      writer = port.writable.getWriter();
+      await limit(writer.write(new TextEncoder().encode(text)), 15000);
+      await new Promise(r => setTimeout(r, 1200));   // let the last bytes leave before hanging up
+    } finally {
+      if (writer) writer.releaseLock();
+      await limit(port.close(), 3000).catch(() => {});
+    }
+  };
+
   let device = null;
   window.zebraReady = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
   window.forgetZebra = () => { device = null; };
